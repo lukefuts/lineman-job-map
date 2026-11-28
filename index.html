@@ -74,6 +74,21 @@
     padding: 8px 12px; color: var(--ink);
   }
   .filter-row select { padding-right: 28px; }
+  .filter-row input.search {
+    flex: 0 0 230px; font: inherit; font-size: 14px;
+    border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; color: var(--ink);
+  }
+  .tabs { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+  .tabs button {
+    font: inherit; font-size: 14px; font-weight: 700; border: 0; background: #fff; color: var(--muted);
+    padding: 7px 14px; cursor: pointer;
+  }
+  .tabs button.on { background: var(--navy); color: #fff; }
+  .co-meta { color: var(--muted); font-size: 14px; margin: 4px 0 10px; }
+  .co-btn {
+    font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; border-radius: 8px;
+    border: 1px solid var(--navy); background: #fff; color: var(--navy); padding: 8px 12px;
+  }
   label.chk { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; }
   .filter-row button { cursor: pointer; color: var(--muted); }
   .filter-row button:hover { border-color: var(--muted); }
@@ -194,6 +209,7 @@
 
 <div class="filters">
   <div class="wrap filter-row">
+    <input class="search" id="fQuery" type="search" placeholder="Search contractor or city" aria-label="Search contractor or city">
     <select id="fState" aria-label="State"><option value="">All states</option></select>
     <select id="fWork" aria-label="Work type">
       <option value="">All work types</option>
@@ -226,7 +242,11 @@
     <div id="map" role="region" aria-label="Map of open jobs"></div>
     <section>
       <div class="list-head">
-        <h2>Open jobs <span class="count" id="count"></span></h2>
+        <div class="tabs" role="tablist">
+          <button type="button" id="tabJobs" class="on" role="tab">Jobs</button>
+          <button type="button" id="tabCos" role="tab">Contractors</button>
+        </div>
+        <span class="count" id="count"></span>
         <span class="city-pill" id="cityPill" title="Show all cities"></span>
       </div>
       <div id="list"></div>
@@ -328,6 +348,7 @@ const STATE_CENTERS = {
 
 let JOBS = [];
 let cityFilter = null;
+let view = "jobs";
 let map, markerLayer;
 
 function esc(s) {
@@ -417,7 +438,9 @@ async function locate(jobs) {
 function filtered() {
   const st = val("fState"), wk = val("fWork"), cl = val("fClass"), hi = val("fHire");
   const pay = document.getElementById("fPay").checked;
+  const q = val("fQuery").trim().toLowerCase();
   return JOBS.filter(j => {
+    if (q && ![j.contractor, j.city, j.state, j.positions].join(" ").toLowerCase().includes(q)) return false;
     if (st && j.state !== st) return false;
     if (wk && !j.work.toLowerCase().includes(wk)) return false;
     if (cl && !j.classes.split(",").map(s => s.trim().toLowerCase()).includes(cl.toLowerCase())) return false;
@@ -440,12 +463,18 @@ function render() {
     pill.classList.add("on");
   } else pill.classList.remove("on");
 
-  document.getElementById("count").textContent = "(" + shown.length + ")";
+  document.getElementById("tabJobs").classList.toggle("on", view === "jobs");
+  document.getElementById("tabCos").classList.toggle("on", view === "contractors");
   const list = document.getElementById("list");
-  if (!shown.length) {
-    list.innerHTML = '<div class="empty">No open jobs match these filters yet. New jobs are added every day.</div>';
+  if (view === "contractors") {
+    const cos = contractorsOf(shown);
+    document.getElementById("count").textContent = cos.length + (cos.length === 1 ? " contractor" : " contractors") + " · " + shown.length + (shown.length === 1 ? " job" : " jobs");
+    list.innerHTML = cos.length ? cos.map(coCard).join("")
+      : '<div class="empty">No contractors match yet. New jobs are added every day.</div>';
   } else {
-    list.innerHTML = shown.map(card).join("");
+    document.getElementById("count").textContent = shown.length + (shown.length === 1 ? " open job" : " open jobs");
+    list.innerHTML = shown.length ? shown.map(card).join("")
+      : '<div class="empty">No open jobs match these filters yet. New jobs are added every day.</div>';
   }
 
   // Map pins: one per city
@@ -471,6 +500,29 @@ function render() {
     map.fitBounds(bounds, { padding: [40, 40], maxZoom: 7 });
     render.fitted = true;
   }
+}
+
+function contractorsOf(jobs) {
+  const by = {};
+  jobs.forEach(j => { (by[j.contractor] = by[j.contractor] || []).push(j); });
+  return Object.keys(by).sort((a, b) => by[b].length - by[a].length || a.localeCompare(b)).map(name => {
+    const g = by[name];
+    const uniq = a => [...new Set(a.filter(Boolean))];
+    return {
+      name, n: g.length,
+      places: uniq(g.map(j => j.cityMain + ", " + j.state)),
+      work: uniq(g.flatMap(j => j.work ? j.work.replace(/ and /g, ",").split(",").map(w => w.trim()) : [])),
+      classes: uniq(g.flatMap(j => j.classes ? j.classes.split(",").map(c => c.trim()) : []))
+    };
+  });
+}
+function coCard(c) {
+  const work = c.work.map(w => '<span class="tag work">' + esc(w) + "</span>").join("");
+  const cls = c.classes.map(t => '<span class="tag">' + esc(["A","B","C"].includes(t) ? t + " lineman" : t) + "</span>").join("");
+  return '<div class="card"><div class="contractor">' + esc(c.name) + '</div>' +
+    '<div class="co-meta">' + c.n + (c.n === 1 ? " open job" : " open jobs") + " in " + esc(c.places.join(" · ")) + '</div>' +
+    ((work || cls) ? '<div class="tags">' + work + cls + '</div>' : "") +
+    '<button class="co-btn" type="button" data-co="' + esc(c.name) + '">See their jobs</button></div>';
 }
 
 function card(j) {
@@ -539,11 +591,17 @@ async function start() {
   document.getElementById("fReset").addEventListener("click", () => {
     ["fState","fWork","fClass","fHire"].forEach(id => document.getElementById(id).value = "");
     document.getElementById("fPay").checked = false;
+    document.getElementById("fQuery").value = "";
     cityFilter = null; render();
   });
   document.getElementById("cityPill").addEventListener("click", () => { cityFilter = null; render(); });
+  document.getElementById("fQuery").addEventListener("input", () => { cityFilter = null; render(); });
+  document.getElementById("tabJobs").addEventListener("click", () => { view = "jobs"; render(); });
+  document.getElementById("tabCos").addEventListener("click", () => { view = "contractors"; render(); });
   document.addEventListener("click", e => {
     const a = e.target.closest(".apply"); if (a) openSignup(a.dataset.id);
+    const co = e.target.closest(".co-btn");
+    if (co) { document.getElementById("fQuery").value = co.dataset.co; view = "jobs"; cityFilter = null; render(); document.getElementById("list").scrollIntoView({ behavior: "smooth" }); }
     const p = e.target.closest(".pop-btn"); if (p) { cityFilter = p.dataset.city; render(); document.getElementById("list").scrollIntoView({ behavior: "smooth" }); }
   });
   document.getElementById("mClose").addEventListener("click", closeSignup);
