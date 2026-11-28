@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lineman Job Map</title>
+<meta name="robots" content="noindex, nofollow">
 <meta name="description" content="Open lineman and line crew jobs at non-union contractors, on one map. Free to browse.">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
@@ -43,6 +44,8 @@
     display: grid; place-items: center; color: var(--navy); font-size: 18px; font-weight: 900;
   }
   .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .demo-badge { font-size: 11px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; background: rgba(242,140,40,.18); color: var(--orange); border: 1px solid rgba(242,140,40,.5); border-radius: 999px; padding: 3px 8px; }
+  .disclaimer { margin-top: 6px; }
   .about-link {
     color: #fff; text-decoration: none; font-size: 14px; font-weight: 600;
     border: 1px solid rgba(255,255,255,.35); padding: 8px 14px; border-radius: 999px;
@@ -172,7 +175,7 @@
 <header>
   <div class="wrap">
     <div class="topbar">
-      <div class="brand"><span class="brand-mark">⚡</span> Lineman Job Map</div>
+      <div class="brand"><span class="brand-mark">⚡</span> Lineman Job Map <span class="demo-badge">Demo preview</span></div>
       <a class="about-link" id="aboutLink" href="#" target="_blank" rel="noopener">About the business</a>
     </div>
     <h1>One place to find the work, prove your class, and get the training to move up.</h1>
@@ -228,7 +231,8 @@
 </main>
 
 <footer>
-  <div class="wrap" id="footNote">Jobs are checked daily. Pay, per diem and lodging are shown only when the contractor posts them.</div>
+  <div class="wrap"><div id="footNote">Jobs are checked daily. Pay, per diem and lodging are shown only when the contractor posts them.</div>
+  <div class="disclaimer">Jobs are gathered from public postings. Lineman Job Map is not affiliated with the contractors listed unless noted. Contractors can ask for a listing to be corrected or removed at any time.</div></div>
 </footer>
 
 <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="mTitle">
@@ -288,7 +292,11 @@ const COLS = ["id","contractor","city","state","positions","work","crew","pay","
 
 // Known city locations. New cities are looked up once and remembered on the visitor's phone.
 const CITY_COORDS = {
-  "pensacola|FL":[30.4213,-87.2169], "milton|FL":[30.6324,-87.0397], "pace|FL":[30.5994,-87.1611],
+  "pensacola|FL":[30.4213,-87.2169], "aiken|SC":[33.5604,-81.7196], "aikens|SC":[33.5604,-81.7196],
+  "lyons|GA":[32.2049,-82.3218], "washington|GA":[33.7368,-82.7393], "vidalia|GA":[32.2177,-82.4135],
+  "meeker|CO":[40.0375,-107.9131], "south hill|VA":[36.7265,-78.1289], "tulsa|OK":[36.1540,-95.9928],
+  "fayetteville|AR":[36.0626,-94.1574], "linton|ND":[46.2669,-100.2332], "watford city|ND":[47.8022,-103.2830],
+  "redlands|CA":[34.0556,-117.1825], "milton|FL":[30.6324,-87.0397], "pace|FL":[30.5994,-87.1611],
   "bonita springs|FL":[26.3398,-81.7787], "tallahassee|FL":[30.4383,-84.2807], "jacksonville|FL":[30.3322,-81.6557],
   "orlando|FL":[28.5384,-81.3789], "tampa|FL":[27.9506,-82.4572], "miami|FL":[25.7617,-80.1918],
   "fort myers|FL":[26.6406,-81.8723], "west palm beach|FL":[26.7153,-80.0534], "sarasota|FL":[27.3364,-82.5307],
@@ -478,7 +486,7 @@ function card(j) {
     '<div class="tags">' + work + cls + hire + crew + union + "</div>" +
     '<dl class="terms">' + terms + "</dl>" +
     '<div class="card-foot"><span class="confirmed">' + (j.confirmed ? "Confirmed open " + esc(prettyDate(j.confirmed)) : "") + "</span>" +
-    '<button class="apply" data-id="' + esc(j.id) + '">Apply through Lineman Job Map</button></div>' +
+    '<button class="apply" data-id="' + esc(j.id) + '">Get matched through Lineman Job Map</button></div>' +
     "</article>";
 }
 
