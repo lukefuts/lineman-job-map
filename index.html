@@ -512,7 +512,7 @@ function contractorsOf(jobs) {
     return {
       name, n: g.length,
       places: uniq(g.map(j => j.cityMain + ", " + j.state)),
-      work: uniq(g.flatMap(j => j.work ? j.work.replace(/ and /g, ",").split(",").map(w => w.trim()) : [])),
+      work: uniq(g.flatMap(j => j.work ? j.work.replace(/ and /g, ",").split(",").map(w => { w = w.trim(); return w.charAt(0).toUpperCase() + w.slice(1); }) : [])),
       classes: uniq(g.flatMap(j => j.classes ? j.classes.split(",").map(c => c.trim()) : []))
     };
   });
@@ -527,7 +527,7 @@ function coCard(c) {
 }
 
 function card(j) {
-  const work = j.work ? j.work.replace(/ and /g, ", ").split(",").map(w => '<span class="tag work">' + esc(w.trim()) + "</span>").join("") : "";
+  const work = j.work ? j.work.replace(/ and /g, ", ").split(",").map(w => { w = w.trim(); return '<span class="tag work">' + esc(w.charAt(0).toUpperCase() + w.slice(1)) + "</span>"; }).join("") : "";
   const cls = j.classes ? j.classes.split(",").map(c => {
     const t = c.trim();
     const label = ["A","B","C"].includes(t) ? t + " lineman" : t;
