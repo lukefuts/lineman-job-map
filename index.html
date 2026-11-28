@@ -159,6 +159,10 @@
     width: 100%; font: inherit; font-weight: 700; padding: 12px; border-radius: 10px;
     border: 0; background: #c7ced8; color: #fff; cursor: not-allowed;
   }
+  .modal .go {
+    display: block; text-align: center; text-decoration: none; width: 100%; box-sizing: border-box;
+    font-weight: 700; padding: 12px; border-radius: 10px; background: var(--navy); color: #fff;
+  }
   .modal .note { font-size: 13px; color: var(--muted); margin-top: 10px; }
   .close { float: right; border: 0; background: none; font-size: 26px; line-height: 1; cursor: pointer; color: var(--muted); }
 
@@ -241,15 +245,15 @@
     <h3 id="mTitle">Sign up with Lineman Job Map</h3>
     <div class="picked" id="mPicked"></div>
     <p>The map is free to browse. To apply, you build a verified profile once, and it works for every job on the map.</p>
-    <div class="price"><b>$20</b><span>one-time verified profile</span></div>
+    <div class="price"><b>$20</b><span>one-time verified profile · coming soon</span></div>
     <ul>
       <li>Your class verified on each ladder: distribution, transmission and underground</li>
       <li>Credit for the experience and training you already have</li>
       <li>Pay, per diem and conditions in writing before you quit your current job</li>
       <li>Low-cost training only for the gaps on the ladder you're going for</li>
     </ul>
-    <button class="soon" disabled>Profiles open soon</button>
-    <p class="note">This is an early preview. Sign-up isn't live yet.</p>
+    <a class="go" id="mStart" href="#" target="_blank" rel="noopener">Start my sign-up</a>
+    <p class="note">Sign-up is free while we're in early preview. The $20 verified profile is coming soon, and nothing is charged today. We never ask for your Social Security number, date of birth, bank details or immigration status.</p>
   </div>
 </div>
 
@@ -264,6 +268,8 @@
 const SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSvI2Uw2RRFJaRATCVX4phTBZxDedFKsNGePm4A1zT80oFbV53WWRRd__ctx1hXdQGY5Dq-UTVJo49m/pub?gid=3&single=true&output=csv";
 
 // Your investor page.
+const SIGNUP_FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSc6o0MLuQYHLEU9gORQOJY3f6ajVQpI4PueX5pSEyzelBUuTQ/viewform";
+const SIGNUP_JOB_ENTRY = "entry.1669483866";
 const ABOUT_URL = "https://claude.ai/artifact/P8wRGpWZy11VcPFABZ4zfT";
 
 /* ============================================================ */
@@ -502,6 +508,8 @@ function openSignup(id) {
   document.getElementById("mPicked").innerHTML = j
     ? "<b>" + esc(j.contractor) + "</b> · " + esc(j.city) + ", " + esc(j.state) + "<br>" + esc(j.positions)
     : "";
+  const jobText = j ? [j.contractor, j.positions, j.city + ", " + j.state, "ID " + j.id].join(" | ") : "";
+  document.getElementById("mStart").href = SIGNUP_FORM_URL + "?usp=pp_url&" + SIGNUP_JOB_ENTRY + "=" + encodeURIComponent(jobText);
   document.getElementById("overlay").classList.add("open");
 }
 function closeSignup() { document.getElementById("overlay").classList.remove("open"); }
