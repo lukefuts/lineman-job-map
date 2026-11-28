@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lineman Job Map</title>
+<meta name="description" content="Open lineman and line crew jobs at non-union contractors, on one map. Free to browse.">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root {
+    --navy: #0f1c2e;
+    --navy-2: #172a44;
+    --ink: #1b2430;
+    --muted: #5b6676;
+    --line: #e3e7ee;
+    --bg: #f5f7fa;
+    --card: #ffffff;
+    --orange: #f28c28;
+    --orange-dark: #d9731a;
+    --green: #2e8b57;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+    line-height: 1.45;
+  }
+  a { color: inherit; }
+
+  /* Header */
+  header {
+    background: var(--navy);
+    color: #fff;
+    padding: 20px 20px 24px;
+  }
+  .wrap { max-width: 1200px; margin: 0 auto; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: .3px; font-size: 18px; }
+  .brand-mark {
+    width: 30px; height: 30px; border-radius: 8px; background: var(--orange);
+    display: grid; place-items: center; color: var(--navy); font-size: 18px; font-weight: 900;
+  }
+  .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .about-link {
+    color: #fff; text-decoration: none; font-size: 14px; font-weight: 600;
+    border: 1px solid rgba(255,255,255,.35); padding: 8px 14px; border-radius: 999px;
+  }
+  .about-link:hover { background: rgba(255,255,255,.1); }
+  h1 { font-size: clamp(24px, 4.2vw, 38px); line-height: 1.15; margin: 22px 0 8px; max-width: 760px; }
+  .sub { color: #c9d3e1; margin: 0 0 18px; max-width: 680px; font-size: 16px; }
+  .stats { display: flex; gap: 10px; flex-wrap: wrap; }
+  .stat {
+    background: var(--navy-2); border-radius: 10px; padding: 10px 14px; min-width: 110px;
+  }
+  .stat b { display: block; font-size: 22px; color: var(--orange); }
+  .stat span { font-size: 13px; color: #c9d3e1; }
+
+  /* Filters */
+  .filters {
+    position: sticky; top: 0; z-index: 1000;
+    background: #fff; border-bottom: 1px solid var(--line);
+    padding: 10px 20px;
+  }
+  .filter-row { display: flex; gap: 8px; overflow-x: auto; align-items: center; padding-bottom: 2px; }
+  .filter-row select, .filter-row label.chk, .filter-row button {
+    flex: 0 0 auto;
+    font: inherit; font-size: 14px;
+    border: 1px solid var(--line); border-radius: 999px; background: #fff;
+    padding: 8px 12px; color: var(--ink);
+  }
+  .filter-row select { padding-right: 28px; }
+  label.chk { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; }
+  .filter-row button { cursor: pointer; color: var(--muted); }
+  .filter-row button:hover { border-color: var(--muted); }
+
+  /* Layout */
+  main { padding: 16px 20px 40px; }
+  .layout { display: grid; grid-template-columns: 1.1fr 1fr; gap: 16px; align-items: start; }
+  #map {
+    height: 560px; border-radius: var(--radius); border: 1px solid var(--line);
+    position: sticky; top: 70px; background: #e8edf3;
+  }
+  .list-head { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 10px; gap: 8px; flex-wrap: wrap; }
+  .list-head h2 { font-size: 18px; margin: 0; }
+  .count { color: var(--muted); font-size: 14px; }
+  .city-pill {
+    display: none; background: #fff4e8; color: var(--orange-dark); border: 1px solid #f6c99c;
+    border-radius: 999px; padding: 4px 10px; font-size: 13px; cursor: pointer;
+  }
+  .city-pill.on { display: inline-block; }
+
+  /* Job cards */
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 14px 16px; margin-bottom: 10px;
+  }
+  .card-top { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+  .contractor { font-weight: 800; font-size: 16px; }
+  .where { color: var(--muted); font-size: 14px; }
+  .positions { margin: 6px 0 10px; font-size: 15px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .tag {
+    font-size: 12px; font-weight: 600; border-radius: 6px; padding: 3px 8px;
+    background: #eef2f7; color: #34415a;
+  }
+  .tag.work { background: #e6f0ff; color: #1f4b99; }
+  .tag.cls { background: #fff1e3; color: #a0520c; }
+  .tag.nonunion { background: #e7f5ee; color: var(--green); }
+  dl.terms { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0 0 12px; font-size: 14px; }
+  dl.terms dt { color: var(--muted); }
+  dl.terms dd { margin: 0; }
+  .not-posted { color: #9aa4b2; }
+  .card-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .confirmed { font-size: 12px; color: var(--muted); }
+  .apply {
+    font: inherit; font-weight: 700; font-size: 14px; cursor: pointer;
+    background: var(--orange); color: #fff; border: 0; border-radius: 8px; padding: 10px 14px;
+  }
+  .apply:hover { background: var(--orange-dark); }
+  .empty { background: #fff; border: 1px dashed var(--line); border-radius: var(--radius); padding: 24px; text-align: center; color: var(--muted); }
+
+  /* Map markers */
+  .pin {
+    background: var(--orange); color: #fff; font-weight: 800; font-size: 13px;
+    border: 2px solid #fff; border-radius: 50%;
+    display: grid; place-items: center; box-shadow: 0 2px 6px rgba(0,0,0,.3);
+  }
+  .leaflet-popup-content { margin: 10px 12px; font-size: 13px; }
+  .pop-title { font-weight: 800; margin-bottom: 4px; }
+  .pop-list { margin: 0; padding-left: 16px; }
+  .pop-btn { margin-top: 8px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; background: var(--navy); color: #fff; border: 0; border-radius: 6px; padding: 6px 10px; }
+
+  /* Sign-up modal */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(15,28,46,.55); z-index: 2000;
+    display: none; align-items: flex-end; justify-content: center; padding: 0;
+  }
+  .overlay.open { display: flex; }
+  .modal {
+    background: #fff; width: 100%; max-width: 520px; border-radius: 16px 16px 0 0;
+    padding: 22px 20px 26px; max-height: 92vh; overflow-y: auto;
+  }
+  @media (min-width: 640px) {
+    .overlay { align-items: center; padding: 20px; }
+    .modal { border-radius: 16px; }
+  }
+  .modal h3 { margin: 0 0 6px; font-size: 22px; }
+  .modal .picked { background: var(--bg); border-radius: 10px; padding: 10px 12px; margin: 12px 0; font-size: 14px; }
+  .price { display: flex; align-items: baseline; gap: 8px; margin: 8px 0 4px; }
+  .price b { font-size: 30px; color: var(--navy); }
+  .modal ul { padding-left: 18px; margin: 8px 0 16px; }
+  .modal li { margin-bottom: 4px; }
+  .modal .soon {
+    width: 100%; font: inherit; font-weight: 700; padding: 12px; border-radius: 10px;
+    border: 0; background: #c7ced8; color: #fff; cursor: not-allowed;
+  }
+  .modal .note { font-size: 13px; color: var(--muted); margin-top: 10px; }
+  .close { float: right; border: 0; background: none; font-size: 26px; line-height: 1; cursor: pointer; color: var(--muted); }
+
+  footer { color: var(--muted); font-size: 13px; padding: 0 20px 30px; }
+
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: 1fr; }
+    #map { height: 340px; position: relative; top: 0; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand"><span class="brand-mark">⚡</span> Lineman Job Map</div>
+      <a class="about-link" id="aboutLink" href="#" target="_blank" rel="noopener">About the business</a>
+    </div>
+    <h1>One place to find the work, prove your class, and get the training to move up.</h1>
+    <p class="sub">Open lineman and line crew jobs at non-union contractors doing overhead distribution, underground and transmission work. Free to browse.</p>
+    <div class="stats">
+      <div class="stat"><b id="statJobs">–</b><span>open jobs</span></div>
+      <div class="stat"><b id="statContractors">–</b><span>contractors</span></div>
+      <div class="stat"><b id="statStates">–</b><span>states</span></div>
+    </div>
+  </div>
+</header>
+
+<div class="filters">
+  <div class="wrap filter-row">
+    <select id="fState" aria-label="State"><option value="">All states</option></select>
+    <select id="fWork" aria-label="Work type">
+      <option value="">All work types</option>
+      <option value="distribution">Distribution</option>
+      <option value="transmission">Transmission</option>
+      <option value="underground">Underground</option>
+    </select>
+    <select id="fClass" aria-label="Class">
+      <option value="">All classes</option>
+      <option>Foreman</option>
+      <option>A</option>
+      <option>B</option>
+      <option>C</option>
+      <option>Apprentice</option>
+      <option>Splicer</option>
+      <option>Groundman</option>
+    </select>
+    <select id="fHire" aria-label="Hiring type">
+      <option value="">Crews or individuals</option>
+      <option value="crews">Hiring crews</option>
+      <option value="individuals">Hiring individuals</option>
+    </select>
+    <label class="chk"><input type="checkbox" id="fPay"> Pay or per diem posted</label>
+    <button id="fReset" type="button">Clear</button>
+  </div>
+</div>
+
+<main>
+  <div class="wrap layout">
+    <div id="map" role="region" aria-label="Map of open jobs"></div>
+    <section>
+      <div class="list-head">
+        <h2>Open jobs <span class="count" id="count"></span></h2>
+        <span class="city-pill" id="cityPill" title="Show all cities"></span>
+      </div>
+      <div id="list"></div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap" id="footNote">Jobs are checked daily. Pay, per diem and lodging are shown only when the contractor posts them.</div>
+</footer>
+
+<div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="modal">
+    <button class="close" id="mClose" aria-label="Close">×</button>
+    <h3 id="mTitle">Sign up with Lineman Job Map</h3>
+    <div class="picked" id="mPicked"></div>
+    <p>The map is free to browse. To apply, you build a verified profile once, and it works for every job on the map.</p>
+    <div class="price"><b>$20</b><span>one-time verified profile</span></div>
+    <ul>
+      <li>Your class verified on each ladder: distribution, transmission and underground</li>
+      <li>Credit for the experience and training you already have</li>
+      <li>Pay, per diem and conditions in writing before you quit your current job</li>
+      <li>Low-cost training only for the gaps on the ladder you're going for</li>
+    </ul>
+    <button class="soon" disabled>Profiles open soon</button>
+    <p class="note">This is an early preview. Sign-up isn't live yet.</p>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+/* ============================================================
+   SETTINGS: the only lines you may need to change
+   ============================================================ */
+
+// Paste the "Publish to web" CSV link for the "Public" tab here,
+// between the quotes. Until then, the page shows the saved jobs below.
+const SHEET_CSV_URL = "";
+
+// Your investor page.
+const ABOUT_URL = "https://claude.ai/artifact/P8wRGpWZy11VcPFABZ4zfT";
+
+/* ============================================================ */
+
+// Saved copy of the approved jobs (Nov 28, 2026). Used only if the live sheet can't be read.
+const SNAPSHOT_DATE = "Nov 28, 2026";
+const SNAPSHOT = [
+  ["csi-pensacola-fl","CSI Powerline","Pensacola","FL","5-man distribution crews, reconductor and pole change-out","Distribution","5","","","","","","Crews","2026-11-28"],
+  ["pike-pensacola-fl","Pike Corporation","Pensacola","FL","Class A lineman, overhead distribution","Distribution","","","","Non-union","","A","Individuals","2026-11-28"],
+  ["pike-milton-fl","Pike Corporation","Milton","FL","Foreman, overhead","Distribution","","","","Non-union","","Foreman","Individuals","2026-11-28"],
+  ["mastec-pensacola-fl","MasTec Utility Services","Pensacola","FL","Underground (UGE) lineman","Underground","","","","","","","Individuals","2026-11-28"],
+  ["mastec-bonita-springs-fl","MasTec Advanced Technologies","Bonita Springs","FL","Journeyman underground (UGE) lineman","Underground","","","","","","A","Individuals","2026-11-28"],
+  ["csi-cleburne-tx","CSI Powerline","Cleburne","TX","Distribution crew, reconductor work","Distribution","5","","","","","","Crews","2026-11-28"],
+  ["csi-san-angelo-tx","CSI Powerline","San Angelo","TX","Full crews and A linemen, overhead distribution","Distribution","","","$150/day","","","A","Crews and individuals","2026-11-28"],
+  ["csi-san-antonio-tx","CSI Powerline","San Antonio","TX","5-man distribution crew, reconductor work","Distribution","5","","","","","","Crews","2026-11-28"],
+  ["csi-dallas-tx","CSI Powerline","Dallas","TX","Storm roster (nationwide)","","","","","","","","","2026-11-28"],
+  ["linetec-abilene-tx","Linetec Services","Abilene","TX","Overhead distribution crew (foreman, JL or A, B, apprentice); OH journeyman; Lineman A; underground lineman","Distribution and underground","","","","","","Foreman, A, B, Apprentice","Crews and individuals","2026-11-28"],
+  ["linetec-pecos-tx","Linetec Services","Pecos","TX","Overhead distribution journeyman lineman","Distribution","","","","","","A","Individuals","2026-11-28"],
+  ["linetec-harlingen-tx","Linetec Services","Harlingen","TX","Overhead distribution journeyman lineman; OH distribution Lineman A","Distribution","","","","","","A","Individuals","2026-11-28"],
+  ["kgi-selma-tx","KGI Utility Solutions","Selma / San Antonio","TX","Journeyman lineman, distribution","Distribution","","$45-$50/hr + OT","For qualifying work (amount not posted)","","","A","Individuals","2026-11-28"],
+  ["primoris-austin-tx","Primoris T&D","Austin","TX","Distribution line crew foremen with full crews; journeyman linemen","Distribution","","","Outside the area, IRS rates","","","Foreman, A","Crews and individuals","2026-11-28"],
+  ["primoris-temple-tx","Primoris T&D","Temple (also Waco, Killeen, Round Rock)","TX","Working underground foremen, bring own crews","Underground","","","","","","Foreman","Crews","2026-11-28"],
+  ["ulcs-graham-tx","Utility Lines Construction Services (ULCS)","Graham","TX","Overhead distribution C lineman apprentice","Distribution","","","","Non-union","","C","Individuals","2026-11-28"]
+];
+const COLS = ["id","contractor","city","state","positions","work","crew","pay","perdiem","union","lodging","classes","hiring","confirmed"];
+
+// Known city locations. New cities are looked up once and remembered on the visitor's phone.
+const CITY_COORDS = {
+  "pensacola|FL":[30.4213,-87.2169], "milton|FL":[30.6324,-87.0397], "pace|FL":[30.5994,-87.1611],
+  "bonita springs|FL":[26.3398,-81.7787], "tallahassee|FL":[30.4383,-84.2807], "jacksonville|FL":[30.3322,-81.6557],
+  "orlando|FL":[28.5384,-81.3789], "tampa|FL":[27.9506,-82.4572], "miami|FL":[25.7617,-80.1918],
+  "fort myers|FL":[26.6406,-81.8723], "west palm beach|FL":[26.7153,-80.0534], "sarasota|FL":[27.3364,-82.5307],
+  "cleburne|TX":[32.3476,-97.3867], "san angelo|TX":[31.4638,-100.4370], "san antonio|TX":[29.4241,-98.4936],
+  "dallas|TX":[32.7767,-96.7970], "fort worth|TX":[32.7555,-97.3308], "abilene|TX":[32.4487,-99.7331],
+  "pecos|TX":[31.4229,-103.4932], "harlingen|TX":[26.1906,-97.6961], "selma|TX":[29.5844,-98.3053],
+  "austin|TX":[30.2672,-97.7431], "temple|TX":[31.0982,-97.3428], "graham|TX":[33.1071,-98.5892],
+  "conroe|TX":[30.3119,-95.4561], "houston|TX":[29.7604,-95.3698], "corpus christi|TX":[27.8006,-97.3964],
+  "texarkana|TX":[33.4251,-94.0477], "lubbock|TX":[33.5779,-101.8552], "waco|TX":[31.5493,-97.1467]
+};
+// Center of each state, used if a city can't be found.
+const STATE_CENTERS = {
+  AL:[32.8,-86.8],AK:[64.2,-149.5],AZ:[34.3,-111.7],AR:[34.9,-92.4],CA:[37.2,-119.5],CO:[39.0,-105.5],
+  CT:[41.6,-72.7],DE:[39.0,-75.5],DC:[38.9,-77.0],FL:[28.6,-82.4],GA:[32.7,-83.4],HI:[20.8,-156.3],
+  ID:[44.4,-114.6],IL:[40.0,-89.2],IN:[39.9,-86.3],IA:[42.1,-93.5],KS:[38.5,-98.4],KY:[37.5,-85.3],
+  LA:[31.1,-92.0],ME:[45.4,-69.2],MD:[39.0,-76.8],MA:[42.3,-71.8],MI:[44.3,-85.4],MN:[46.3,-94.3],
+  MS:[32.7,-89.7],MO:[38.4,-92.5],MT:[47.0,-109.6],NE:[41.5,-99.8],NV:[39.3,-116.6],NH:[43.7,-71.6],
+  NJ:[40.2,-74.7],NM:[34.4,-106.1],NY:[42.9,-75.5],NC:[35.6,-79.4],ND:[47.5,-100.5],OH:[40.3,-82.8],
+  OK:[35.6,-97.5],OR:[43.9,-120.6],PA:[40.9,-77.8],RI:[41.7,-71.5],SC:[33.9,-80.9],SD:[44.4,-100.2],
+  TN:[35.9,-86.4],TX:[31.5,-99.3],UT:[39.3,-111.7],VT:[44.1,-72.7],VA:[37.5,-78.9],WA:[47.4,-120.5],
+  WV:[38.6,-80.6],WI:[44.6,-89.9],WY:[43.0,-107.6]
+};
+
+let JOBS = [];
+let cityFilter = null;
+let map, markerLayer;
+
+function esc(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+
+function parseCSV(text) {
+  const rows = []; let row = []; let field = ""; let q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i+1] === '"') { field += '"'; i++; } else q = false; }
+      else field += c;
+    } else if (c === '"') q = true;
+    else if (c === ",") { row.push(field); field = ""; }
+    else if (c === "\n") { row.push(field); rows.push(row); row = []; field = ""; }
+    else if (c !== "\r") field += c;
+  }
+  if (field !== "" || row.length) { row.push(field); rows.push(row); }
+  return rows;
+}
+
+function toJob(arr) {
+  const j = {};
+  COLS.forEach((k, i) => j[k] = (arr[i] || "").trim());
+  // "Temple (also Waco...)" -> "Temple"; "Selma / San Antonio" -> "Selma"
+  j.cityMain = j.city.split(" (")[0].split(" / ")[0].trim();
+  j.cityKey = j.cityMain.toLowerCase() + "|" + j.state.toUpperCase();
+  return j;
+}
+
+async function loadJobs() {
+  if (SHEET_CSV_URL) {
+    try {
+      const res = await fetch(SHEET_CSV_URL, { cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const rows = parseCSV(await res.text());
+      const header = rows.shift() || [];
+      if (header[0] !== "ID") throw new Error("Unexpected sheet layout");
+      const jobs = rows.filter(r => r[0] && r[1]).map(toJob);
+      setFoot("Live from the job list. Jobs are checked daily. Pay, per diem and lodging are shown only when the contractor posts them.");
+      return jobs;
+    } catch (e) {
+      console.warn("Live sheet not available, using saved jobs:", e);
+    }
+  }
+  setFoot("Showing jobs as of " + SNAPSHOT_DATE + ". Pay, per diem and lodging are shown only when the contractor posts them.");
+  return SNAPSHOT.map(toJob);
+}
+
+function setFoot(t) { document.getElementById("footNote").textContent = t; }
+
+function readCache() {
+  try { return JSON.parse(localStorage.getItem("ljm-geo") || "{}"); } catch (e) { return {}; }
+}
+function writeCache(c) {
+  try { localStorage.setItem("ljm-geo", JSON.stringify(c)); } catch (e) {}
+}
+
+async function locate(jobs) {
+  const cache = readCache();
+  const missing = [];
+  jobs.forEach(j => {
+    j.coords = CITY_COORDS[j.cityKey] || cache[j.cityKey] || null;
+    if (!j.coords && !missing.includes(j.cityKey)) missing.push(j.cityKey);
+  });
+  // Look up unknown cities one per second (OpenStreetMap's limit).
+  for (const key of missing) {
+    const [city, st] = key.split("|");
+    try {
+      const url = "https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&city=" +
+        encodeURIComponent(city) + "&state=" + encodeURIComponent(st);
+      const res = await fetch(url, { headers: { "Accept": "application/json" } });
+      const data = await res.json();
+      if (data && data[0]) cache[key] = [parseFloat(data[0].lat), parseFloat(data[0].lon)];
+    } catch (e) {}
+    await new Promise(r => setTimeout(r, 1100));
+  }
+  writeCache(cache);
+  jobs.forEach(j => {
+    if (!j.coords) j.coords = cache[j.cityKey] || STATE_CENTERS[j.state.toUpperCase()] || null;
+  });
+}
+
+function filtered() {
+  const st = val("fState"), wk = val("fWork"), cl = val("fClass"), hi = val("fHire");
+  const pay = document.getElementById("fPay").checked;
+  return JOBS.filter(j => {
+    if (st && j.state !== st) return false;
+    if (wk && !j.work.toLowerCase().includes(wk)) return false;
+    if (cl && !j.classes.split(",").map(s => s.trim().toLowerCase()).includes(cl.toLowerCase())) return false;
+    if (hi && !j.hiring.toLowerCase().includes(hi)) return false;
+    if (pay && !j.pay && !j.perdiem) return false;
+    return true;
+  });
+}
+function val(id) { return document.getElementById(id).value; }
+
+function render() {
+  const jobs = filtered();
+  const shown = cityFilter ? jobs.filter(j => j.cityKey === cityFilter) : jobs;
+
+  // City pill
+  const pill = document.getElementById("cityPill");
+  if (cityFilter) {
+    const j = JOBS.find(x => x.cityKey === cityFilter);
+    pill.textContent = (j ? j.cityMain + ", " + j.state : "") + "  ×";
+    pill.classList.add("on");
+  } else pill.classList.remove("on");
+
+  document.getElementById("count").textContent = "(" + shown.length + ")";
+  const list = document.getElementById("list");
+  if (!shown.length) {
+    list.innerHTML = '<div class="empty">No open jobs match these filters yet. New jobs are added every day.</div>';
+  } else {
+    list.innerHTML = shown.map(card).join("");
+  }
+
+  // Map pins: one per city
+  markerLayer.clearLayers();
+  const groups = {};
+  jobs.forEach(j => { if (j.coords) (groups[j.cityKey] = groups[j.cityKey] || []).push(j); });
+  const bounds = [];
+  Object.keys(groups).forEach(key => {
+    const g = groups[key], first = g[0], n = g.length;
+    const size = 26 + Math.min(n, 6) * 3;
+    const icon = L.divIcon({
+      className: "", iconSize: [size, size],
+      html: '<div class="pin" style="width:' + size + 'px;height:' + size + 'px">' + n + "</div>"
+    });
+    const m = L.marker(first.coords, { icon, title: first.cityMain + ", " + first.state });
+    const items = g.map(j => "<li><b>" + esc(j.contractor) + "</b>: " + esc(j.positions) + "</li>").join("");
+    m.bindPopup('<div class="pop-title">' + esc(first.cityMain) + ", " + esc(first.state) + " · " + n + (n === 1 ? " job" : " jobs") +
+      '</div><ul class="pop-list">' + items + '</ul><button class="pop-btn" data-city="' + esc(key) + '">Show these jobs</button>');
+    m.addTo(markerLayer);
+    bounds.push(first.coords);
+  });
+  if (!render.fitted && bounds.length) {
+    map.fitBounds(bounds, { padding: [40, 40], maxZoom: 7 });
+    render.fitted = true;
+  }
+}
+
+function card(j) {
+  const work = j.work ? j.work.replace(/ and /g, ", ").split(",").map(w => '<span class="tag work">' + esc(w.trim()) + "</span>").join("") : "";
+  const cls = j.classes ? j.classes.split(",").map(c => {
+    const t = c.trim();
+    const label = ["A","B","C"].includes(t) ? t + " lineman" : t;
+    return '<span class="tag cls">' + esc(label) + "</span>";
+  }).join("") : "";
+  const hire = j.hiring ? '<span class="tag">' + esc(j.hiring) + "</span>" : "";
+  const crew = j.crew ? '<span class="tag">' + esc(j.crew) + "-man crew</span>" : "";
+  const union = j.union === "Non-union" ? '<span class="tag nonunion">Non-union</span>' : "";
+  const terms = [["Pay", j.pay], ["Per diem", j.perdiem], ["Lodging", j.lodging]]
+    .map(([k, v]) => "<dt>" + k + "</dt><dd>" + (v ? esc(v) : '<span class="not-posted">Not posted</span>') + "</dd>").join("");
+  return '<article class="card">' +
+    '<div class="card-top"><div><div class="contractor">' + esc(j.contractor) + '</div>' +
+    '<div class="where">' + esc(j.city) + ", " + esc(j.state) + "</div></div></div>" +
+    '<div class="positions">' + esc(j.positions) + "</div>" +
+    '<div class="tags">' + work + cls + hire + crew + union + "</div>" +
+    '<dl class="terms">' + terms + "</dl>" +
+    '<div class="card-foot"><span class="confirmed">' + (j.confirmed ? "Confirmed open " + esc(prettyDate(j.confirmed)) : "") + "</span>" +
+    '<button class="apply" data-id="' + esc(j.id) + '">Apply through Lineman Job Map</button></div>' +
+    "</article>";
+}
+
+function prettyDate(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (!m) return s;
+  const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  return months[+m[2] - 1] + " " + (+m[3]) + ", " + m[1];
+}
+
+function openSignup(id) {
+  const j = JOBS.find(x => x.id === id);
+  document.getElementById("mPicked").innerHTML = j
+    ? "<b>" + esc(j.contractor) + "</b> · " + esc(j.city) + ", " + esc(j.state) + "<br>" + esc(j.positions)
+    : "";
+  document.getElementById("overlay").classList.add("open");
+}
+function closeSignup() { document.getElementById("overlay").classList.remove("open"); }
+
+function fillStats() {
+  document.getElementById("statJobs").textContent = JOBS.length;
+  document.getElementById("statContractors").textContent = new Set(JOBS.map(j => j.contractor)).size;
+  const states = [...new Set(JOBS.map(j => j.state).filter(Boolean))].sort();
+  document.getElementById("statStates").textContent = states.length;
+  const sel = document.getElementById("fState");
+  states.forEach(s => { const o = document.createElement("option"); o.value = s; o.textContent = s; sel.appendChild(o); });
+}
+
+async function start() {
+  const about = document.getElementById("aboutLink");
+  if (ABOUT_URL) about.href = ABOUT_URL; else about.style.display = "none";
+
+  map = L.map("map", { scrollWheelZoom: false }).setView([31, -92], 5);
+  L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png", {
+    maxZoom: 18, subdomains: "abcd",
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+  }).addTo(map);
+  markerLayer = L.layerGroup().addTo(map);
+
+  ["fState","fWork","fClass","fHire","fPay"].forEach(id =>
+    document.getElementById(id).addEventListener("change", () => { cityFilter = null; render(); }));
+  document.getElementById("fReset").addEventListener("click", () => {
+    ["fState","fWork","fClass","fHire"].forEach(id => document.getElementById(id).value = "");
+    document.getElementById("fPay").checked = false;
+    cityFilter = null; render();
+  });
+  document.getElementById("cityPill").addEventListener("click", () => { cityFilter = null; render(); });
+  document.addEventListener("click", e => {
+    const a = e.target.closest(".apply"); if (a) openSignup(a.dataset.id);
+    const p = e.target.closest(".pop-btn"); if (p) { cityFilter = p.dataset.city; render(); document.getElementById("list").scrollIntoView({ behavior: "smooth" }); }
+  });
+  document.getElementById("mClose").addEventListener("click", closeSignup);
+  document.getElementById("overlay").addEventListener("click", e => { if (e.target.id === "overlay") closeSignup(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") closeSignup(); });
+
+  JOBS = await loadJobs();
+  fillStats();
+  render();               // show the list right away
+  await locate(JOBS);     // then place every city on the map
+  render();
+}
+
+start();
+</script>
+</body>
+</html>
